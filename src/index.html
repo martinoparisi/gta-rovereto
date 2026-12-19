@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MALAPACE — Rovereto</title>
+<meta name="claude:search" content="MALAPACE è un gioco d'azione open world in 3D ambientato a Rovereto: si guida, si esplora la città, si fanno missioni, rapine e inseguimenti con la polizia, con due protagonisti tra cui passare. Grafica low-poly leggera con centro storico, colline, vigneti, fiume, ciclo giorno e notte e meteo. Genere crime sandbox, giocabile con mouse e tastiera o gamepad.">
+<style>
+  :root { --acc: #ff9f1c; --acc2: #3fd0c0; --bad: #ff4b4b; --ink: #f4efe6; --f: "Bahnschrift", "DIN Condensed", "Avenir Next Condensed", "Roboto Condensed", "Arial Narrow", sans-serif; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #000; color: var(--ink); font-family: var(--f); user-select: none; }
+  canvas#game { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+  .hidden { display: none !important; }
+  .sh { text-shadow: 0 1px 2px #000, 0 0 6px rgba(0,0,0,.6); }
+  #hud { position: fixed; inset: 0; pointer-events: none; }
+  #mini { position: absolute; left: 28px; bottom: 28px; width: 236px; height: 236px; }
+  #minimap { position: absolute; left: 8px; top: 8px; width: 220px; height: 220px; border-radius: 50%; }
+  #ring { position: absolute; inset: 0; }
+  #tr { position: absolute; right: 30px; top: 24px; text-align: right; }
+  #clock { font-size: 22px; letter-spacing: 2px; opacity: .9; }
+  #money { font-size: 34px; font-weight: 700; color: #9be36d; letter-spacing: 1px; }
+  #money.minus { color: var(--bad); }
+  #wanted { height: 34px; margin-top: 2px; display: flex; justify-content: flex-end; gap: 4px; }
+  #wanted svg { width: 30px; height: 30px; }
+  #weapon { margin-top: 6px; font-size: 18px; letter-spacing: 1px; }
+  #weapon b { font-size: 26px; margin-left: 10px; }
+  #area { position: absolute; right: 34px; bottom: 34px; text-align: right; transition: opacity .6s; }
+  #district { font-size: 30px; font-weight: 700; letter-spacing: 2px; text-transform: uppercase; color: var(--acc); }
+  #street { font-size: 18px; letter-spacing: 1px; opacity: .9; }
+  #vname { position: absolute; right: 34px; bottom: 110px; font-size: 26px; letter-spacing: 3px; text-transform: uppercase; transition: opacity .6s; }
+  #speedo { position: absolute; right: 34px; bottom: 150px; font-size: 20px; opacity: .85; }
+  #radio { position: absolute; left: 50%; top: 26px; transform: translateX(-50%); text-align: center; font-size: 24px; letter-spacing: 3px; transition: opacity .5s; }
+  #radio small { display: block; font-size: 14px; opacity: .8; letter-spacing: 1px; }
+  #help { position: absolute; left: 28px; top: 24px; max-width: 380px; background: rgba(10,12,16,.82); border-left: 4px solid var(--acc); padding: 12px 16px; font-size: 18px; line-height: 1.35; border-radius: 3px; transition: opacity .3s; }
+  #help kbd, .menu kbd { font-family: var(--f); background: #f4efe6; color: #111; border-radius: 3px; padding: 0 6px; font-weight: 700; }
+  #feed { position: absolute; left: 28px; top: 150px; width: 340px; display: flex; flex-direction: column; gap: 8px; }
+  .post { background: rgba(250,248,244,.96); color: #1b1d22; border-radius: 10px; padding: 9px 12px; font-family: -apple-system, "Segoe UI", sans-serif; font-size: 14px; box-shadow: 0 4px 16px rgba(0,0,0,.4); animation: slidein .35s ease-out; }
+  .post b { display: block; font-size: 13px; color: #6a2bd9; }
+  .post .app { float: right; font-size: 11px; color: #999; }
+  @keyframes slidein { from { transform: translateX(-30px); opacity: 0; } }
+  #subs { position: absolute; left: 50%; bottom: 120px; transform: translateX(-50%); width: min(900px, 90vw); text-align: center; font-size: 25px; line-height: 1.3; }
+  #subs b { color: var(--acc); }
+  #objective { position: absolute; left: 50%; bottom: 70px; transform: translateX(-50%); font-size: 21px; letter-spacing: 1px; background: rgba(0,0,0,.35); padding: 6px 16px; border-radius: 3px; }
+  #big { position: absolute; left: 0; right: 0; top: 34%; text-align: center; }
+  #big .t { font-size: 76px; font-weight: 800; letter-spacing: 8px; text-transform: uppercase; }
+  #big .s { font-size: 24px; letter-spacing: 3px; margin-top: 4px; }
+  #big.pass .t { color: var(--acc); }
+  #big.fail .t, #big.dead .t { color: var(--bad); }
+  #big.busted .t { color: #6fa8ff; }
+  #cross { position: absolute; left: 50%; top: 50%; width: 22px; height: 22px; margin: -11px 0 0 -11px; }
+  #cross::before, #cross::after { content: ""; position: absolute; background: #fff; box-shadow: 0 0 2px #000; }
+  #cross::before { left: 10px; top: 0; width: 2px; height: 22px; }
+  #cross::after { top: 10px; left: 0; height: 2px; width: 22px; }
+  #cross.dot::before { left: 9px; top: 9px; width: 4px; height: 4px; border-radius: 50%; }
+  #cross.dot::after { display: none; }
+  #hitmark { position: absolute; left: 50%; top: 50%; width: 34px; height: 34px; margin: -17px 0 0 -17px; opacity: 0; border: 3px solid var(--bad); border-radius: 50%; transition: opacity .12s; }
+  #vignette { position: absolute; inset: 0; box-shadow: inset 0 0 180px rgba(200,0,0,.0); transition: box-shadow .2s; }
+  #progress { position: absolute; left: 50%; top: 62%; width: 320px; height: 12px; margin-left: -160px; background: rgba(0,0,0,.6); border: 1px solid #fff4; border-radius: 6px; overflow: hidden; }
+  #progress div { height: 100%; width: 0; background: var(--acc); }
+  #timer { position: absolute; right: 34px; top: 170px; font-size: 34px; font-weight: 700; }
+  #wheel { position: absolute; left: 50%; top: 50%; width: 440px; height: 440px; margin: -220px 0 0 -220px; border-radius: 50%; background: radial-gradient(circle, rgba(10,12,16,.35) 30%, rgba(10,12,16,.72) 31%, rgba(10,12,16,.72) 70%, transparent 71%); }
+  #wheel .w { position: absolute; width: 112px; margin: -30px 0 0 -56px; padding: 8px 6px; border-radius: 8px; font-size: 17px; text-align: center; border: 2px solid transparent; letter-spacing: 1px; }
+  #wheel .w.on { border-color: var(--acc); background: rgba(255,159,28,.2); }
+  #wheel .w.off { opacity: .28; }
+  #wheel small { display: block; opacity: .75; font-size: 13px; }
+  #wheel .c { position: absolute; left: 50%; top: 50%; transform: translate(-50%,-50%); font-size: 22px; color: var(--acc); text-transform: uppercase; letter-spacing: 2px; text-align: center; }
+  .overlay { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; }
+  #mapview { background: #0b0f14; }
+  #bigmap { width: 100%; height: 100%; display: block; cursor: crosshair; }
+  #mapview .legend { position: absolute; left: 24px; bottom: 20px; font-size: 16px; background: rgba(0,0,0,.6); padding: 10px 14px; border-radius: 4px; line-height: 1.5; }
+  #phone { position: fixed; right: 60px; bottom: 40px; width: 290px; height: 560px; background: #111318; border-radius: 34px; border: 3px solid #2b2f38; box-shadow: 0 20px 60px rgba(0,0,0,.6); padding: 18px 14px; display: flex; flex-direction: column; font-family: -apple-system, "Segoe UI", sans-serif; }
+  #phone .top { text-align: center; font-size: 13px; opacity: .7; margin-bottom: 10px; }
+  #phone .apps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; padding: 10px 4px; }
+  #phone .app { text-align: center; font-size: 12px; padding: 8px 0; border-radius: 14px; }
+  #phone .app i { display: block; font-style: normal; font-size: 30px; width: 58px; height: 58px; line-height: 58px; margin: 0 auto 4px; border-radius: 16px; background: #2a2f3a; }
+  #phone .app.sel i { outline: 3px solid var(--acc); }
+  #phone .list { overflow: hidden; flex: 1; display: flex; flex-direction: column; gap: 6px; }
+  #phone .row { background: #1d2028; border-radius: 10px; padding: 10px 12px; font-size: 14px; }
+  #phone .row.sel { outline: 2px solid var(--acc); }
+  #phone .row small { display: block; opacity: .6; font-size: 12px; }
+  #phone .hint { text-align: center; font-size: 11px; opacity: .55; margin-top: 8px; }
+  #menu { background: radial-gradient(ellipse at 30% 40%, rgba(0,0,0,.25), rgba(0,0,0,.78)); justify-content: flex-start; padding-left: 8vw; }
+  .menu { width: 560px; }
+  .menu .logo { font-size: 104px; font-weight: 800; letter-spacing: 10px; line-height: .9; color: var(--ink); text-shadow: 0 6px 30px rgba(0,0,0,.6); }
+  .menu .logo span { color: var(--acc); }
+  .menu .sub { font-size: 22px; letter-spacing: 8px; opacity: .85; margin: 8px 0 36px; text-transform: uppercase; }
+  .menu button { display: block; width: 100%; text-align: left; background: none; border: 0; color: var(--ink); font-family: var(--f); font-size: 30px; letter-spacing: 3px; padding: 8px 14px; cursor: pointer; text-transform: uppercase; border-left: 4px solid transparent; }
+  .menu button:hover, .menu button.sel { border-left-color: var(--acc); background: linear-gradient(90deg, rgba(255,159,28,.18), transparent); }
+  .menu .row { display: flex; justify-content: space-between; align-items: center; font-size: 22px; padding: 8px 14px; letter-spacing: 1px; }
+  .menu .row input[type=range] { width: 220px; accent-color: var(--acc); }
+  .menu .row select { font-family: var(--f); font-size: 20px; background: #1a1d24; color: var(--ink); border: 1px solid #444; padding: 3px 8px; }
+  .menu .txt { font-size: 19px; line-height: 1.5; opacity: .92; max-height: 62vh; overflow: auto; padding: 0 14px; }
+  .menu .txt td { padding: 2px 16px 2px 0; }
+  .shop { background: rgba(10,12,16,.9); padding: 26px 30px; border-radius: 8px; border-top: 4px solid var(--acc); }
+  #loading { position: fixed; inset: 0; background: #0b0d11; display: flex; flex-direction: column; align-items: center; justify-content: center; z-index: 10; }
+  #loading .logo { font-size: 90px; font-weight: 800; letter-spacing: 10px; }
+  #loading .logo span { color: var(--acc); }
+  #loading .bar { width: 360px; height: 4px; background: #222; margin-top: 30px; }
+  #loading .bar div { height: 100%; width: 0; background: var(--acc); transition: width .2s; }
+  #loading .msg { margin-top: 14px; opacity: .7; letter-spacing: 2px; font-size: 16px; }
+  #fade { position: fixed; inset: 0; background: #000; opacity: 0; pointer-events: none; transition: opacity .5s; z-index: 5; }
+  #click { position: fixed; left: 50%; bottom: 40px; transform: translateX(-50%); font-size: 18px; opacity: .8; letter-spacing: 2px; }
+</style>
+</head>
+<body>
+<div id="hud" class="hidden">
+  <div id="mini"><canvas id="minimap" width="440" height="440"></canvas><svg id="ring" viewBox="0 0 236 236"></svg></div>
+  <div id="tr" class="sh"><div id="clock"></div><div id="money"></div><div id="wanted"></div><div id="weapon"></div></div>
+  <div id="area" class="sh"><div id="district"></div><div id="street"></div></div>
+  <div id="vname" class="sh"></div>
+  <div id="speedo" class="sh"></div>
+  <div id="radio" class="sh"></div>
+  <div id="help" class="hidden"></div>
+  <div id="feed"></div>
+  <div id="subs" class="sh"></div>
+  <div id="objective" class="sh hidden"></div>
+  <div id="big" class="sh"></div>
+  <div id="cross" class="hidden"></div>
+  <div id="hitmark"></div>
+  <div id="vignette"></div>
+  <div id="progress" class="hidden"><div></div></div>
+  <div id="timer" class="sh hidden"></div>
+  <div id="wheel" class="hidden"></div>
+</div>
+<div id="mapview" class="overlay hidden"><canvas id="bigmap"></canvas><div class="legend"></div></div>
+<div id="phone" class="hidden"></div>
+<div id="menu" class="overlay hidden"></div>
+<div id="fade"></div>
+<div id="loading"><div class="logo">MALA<span>PACE</span></div><div class="bar"><div></div></div><div class="msg">Caricamento…</div></div>
+<script src="game.js"></script>
+</body>
+</html>
